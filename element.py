@@ -2,8 +2,9 @@ import numpy as np
 import scipy.sparse as sp
 import scipy.sparse.linalg as sol
 import matplotlib.pyplot as plt
+import scipy.optimize as opt
 
-n = 5; L = 1
+n = 5; L = 10
 
 def f(x):
     return -1
@@ -67,3 +68,37 @@ b_hat -= b[0]
 x = np.zeros(2*n+1)
 
 x[1:] = sol.spsolve(A_hat, b_hat)
+
+def phi_mapping(xi, xa, xb, xc):
+    N0 = 2 * (xi - 0.5) * (xi - 1)
+    N1 = -4 * xi * (xi - 1)
+    N2 = 2 * xi * (xi - 0.5)
+    return xa * N0 + xc * N1 + xb * N2
+
+def phi_residual(xi, xa, xb, xc, x_target):
+    return phi_mapping(xi, xa, xb, xc) - x_target
+
+
+def postprocess(mesh : np.ndarray, sol : np.ndarray, res=100):
+    loc_res = res // mesh.shape[0]
+    Y = np.zeros(loc_res*mesh.shape[0])
+    Z = np.array([])
+    j = 0
+    for i in range(mesh.shape[0]):
+        K = mesh[i]
+        X = np.linspace(K[0], K[2], loc_res)
+        for x in X:
+            s = opt.newton(phi_residual, 0.5, args=(K[0], K[2], K[1], x)) # odwracanie Phi
+            Y[j] = phi_mapping(s, sol[2*i], sol[2*i+2], sol[2*i+1]) # obliczanie wartości w tym pkt
+            j += 1
+        Z = np.hstack((Z, X))
+    plt.plot(Z, Y)
+    plt.scatter(np.linspace(0, L, n*2 + 1), sol, c='r')
+    plt.show()
+
+postprocess(mesh, x, 1000)
+
+# nie działa, w sensie jest liniowy, ale mimo to postprocessing działa.
+# y = (np.linspace(0, L, n*2 + 1))**2
+# postprocess(mesh, y, 1000)
+
